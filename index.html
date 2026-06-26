@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P6 Schedule Analytics</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3250;
+    --accent: #4f8ef7;
+    --accent-dim: #2a4a8a;
+    --pred: #f97316;
+    --succ: #22c55e;
+    --text: #e2e8f0;
+    --text-dim: #8892b0;
+    --tag-fs: #3b82f6;
+    --tag-ss: #a855f7;
+    --tag-ff: #ec4899;
+    --tag-sf: #14b8a6;
+    --lag-pos: #f59e0b;
+    --lag-neg: #ef4444;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  header h1 {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .search-wrap {
+    position: relative;
+    flex: 1;
+    max-width: 480px;
+  }
+
+  #search {
+    width: 100%;
+    padding: 8px 12px 8px 36px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  #search:focus { border-color: var(--accent); }
+  #search::placeholder { color: var(--text-dim); }
+
+  .search-icon {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-dim);
+    pointer-events: none;
+    font-size: 16px;
+  }
+
+  #dropdown {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    max-height: 320px;
+    overflow-y: auto;
+    z-index: 100;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  }
+
+  .dd-item {
+    padding: 10px 14px;
+    cursor: pointer;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .dd-item:last-child { border-bottom: none; }
+  .dd-item:hover, .dd-item.focused { background: var(--surface2); }
+
+  .dd-id { font-size: 11px; color: var(--accent); font-weight: 600; font-family: monospace; }
+  .dd-name { font-size: 13px; color: var(--text); }
+  .dd-wbs { font-size: 11px; color: var(--text-dim); }
+
+  /* ── History breadcrumb ── */
+  #breadcrumb {
+    padding: 8px 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    min-height: 38px;
+  }
+
+  .crumb {
+    font-size: 12px;
+    color: var(--text-dim);
+    cursor: pointer;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    transition: color 0.1s, border-color 0.1s;
+    white-space: nowrap;
+  }
+  .crumb:hover { color: var(--accent); border-color: var(--accent); }
+  .crumb.current { color: var(--text); border-color: var(--border); cursor: default; font-weight: 600; }
+  .crumb-sep { color: var(--border); font-size: 14px; }
+
+  /* ── Main layout ── */
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 340px 1fr;
+    grid-template-rows: 1fr;
+    gap: 0;
+    overflow: hidden;
+    height: calc(100vh - 100px);
+  }
+
+  .panel {
+    overflow-y: auto;
+    padding: 20px 16px;
+    border-right: 1px solid var(--border);
+  }
+  .panel:last-child { border-right: none; border-left: 1px solid var(--border); }
+
+  .panel-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dot-pred { background: var(--pred); }
+  .dot-succ { background: var(--succ); }
+
+  .count-badge {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1px 7px;
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-left: auto;
+  }
+
+  /* ── Activity card ── */
+  .activity-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    position: relative;
+  }
+  .activity-card:hover { border-color: var(--accent); background: var(--surface2); }
+
+  .card-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .card-id {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--accent);
+    font-family: monospace;
+    background: var(--accent-dim);
+    padding: 2px 6px;
+    border-radius: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .card-name {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--text);
+  }
+
+  .card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .meta-pill {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    background: var(--surface2);
+  }
+
+  .rel-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+
+  .rel-type {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 4px;
+    color: #fff;
+    flex-shrink: 0;
+  }
+  .rel-fs { background: var(--tag-fs); }
+  .rel-ss { background: var(--tag-ss); }
+  .rel-ff { background: var(--tag-ff); }
+  .rel-sf { background: var(--tag-sf); }
+
+  .lag-pill {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-weight: 600;
+  }
+  .lag-pos { background: rgba(245,158,11,0.15); color: var(--lag-pos); border: 1px solid var(--lag-pos); }
+  .lag-neg { background: rgba(239,68,68,0.15); color: var(--lag-neg); border: 1px solid var(--lag-neg); }
+  .lag-zero { display: none; }
+
+  .click-hint {
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-left: auto;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .activity-card:hover .click-hint { opacity: 1; }
+
+  /* ── Center panel ── */
+  #center {
+    overflow-y: auto;
+    padding: 20px 16px;
+    background: var(--surface);
+  }
+
+  .focus-card {
+    background: var(--surface2);
+    border: 2px solid var(--accent);
+    border-radius: 12px;
+    padding: 20px;
+  }
+
+  .focus-id {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    font-family: monospace;
+    margin-bottom: 6px;
+  }
+
+  .focus-name {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.4;
+    margin-bottom: 14px;
+  }
+
+  .focus-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .focus-field {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+
+  .field-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+  }
+
+  .field-value {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .status-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 20px;
+  }
+  .status-TK_NotStart { background: rgba(148,163,184,0.15); color: #94a3b8; }
+  .status-TK_Active { background: rgba(34,197,94,0.15); color: #22c55e; }
+  .status-TK_Complete { background: rgba(79,142,247,0.15); color: #4f8ef7; }
+
+  .wbs-path {
+    margin-top: 14px;
+    padding: 10px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+  .wbs-path strong { color: var(--text); }
+
+  /* ── Empty state ── */
+  .empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 10px;
+    color: var(--text-dim);
+    text-align: center;
+    padding: 40px 20px;
+  }
+  .empty-icon { font-size: 40px; opacity: 0.3; }
+  .empty-text { font-size: 13px; line-height: 1.6; }
+
+  .no-rels {
+    color: var(--text-dim);
+    font-size: 12px;
+    text-align: center;
+    padding: 30px 10px;
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+  }
+
+  /* ── Legend ── */
+  .legend {
+    margin-top: 20px;
+    padding: 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .legend-title { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); margin-bottom: 8px; }
+  .legend-items { display: flex; flex-wrap: wrap; gap: 6px; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-dim); }
+
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⬡ P6 Schedule Analytics</h1>
+  <div class="search-wrap">
+    <span class="search-icon">⌕</span>
+    <input id="search" type="text" placeholder="Search by Activity ID or name…" autocomplete="off">
+    <div id="dropdown" style="display:none"></div>
+  </div>
+</header>
+
+<div id="breadcrumb">
+  <span style="font-size:12px;color:var(--text-dim)">Select an activity to begin</span>
+</div>
+
+<main>
+  <div class="panel" id="pred-panel">
+    <div class="panel-title">
+      <span class="dot dot-pred"></span>
+      Predecessors
+      <span class="count-badge" id="pred-count">0</span>
+    </div>
+    <div id="pred-list">
+      <div class="empty">
+        <div class="empty-icon">←</div>
+        <div class="empty-text">Select an activity to see its predecessors</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="center">
+    <div class="empty">
+      <div class="empty-icon">⬡</div>
+      <div class="empty-text">Search for an activity above<br>to inspect its schedule network</div>
+    </div>
+  </div>
+
+  <div class="panel" id="succ-panel">
+    <div class="panel-title">
+      <span class="dot dot-succ"></span>
+      Successors
+      <span class="count-badge" id="succ-count">0</span>
+    </div>
+    <div id="succ-list">
+      <div class="empty">
+        <div class="empty-icon">→</div>
+        <div class="empty-text">Select an activity to see its successors</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ══════════════════════════════════════════════════════════════════
+//  MOCK DATA  — Replace with API calls to your Fabric datalakehouse
+// ══════════════════════════════════════════════════════════════════
+
+const WBS = {
+  'WBS-01':       { name: 'Highway 45 Expansion Project' },
+  'WBS-01.01':    { name: 'Design & Engineering' },
+  'WBS-01.01.01': { name: 'Preliminary Design' },
+  'WBS-01.01.02': { name: 'Final Design' },
+  'WBS-01.02':    { name: 'Permitting & Environmental' },
+  'WBS-01.02.01': { name: 'Environmental Assessment' },
+  'WBS-01.02.02': { name: 'Agency Approvals' },
+  'WBS-01.03':    { name: 'Procurement' },
+  'WBS-01.03.01': { name: 'Material Procurement' },
+  'WBS-01.03.02': { name: 'Subcontractor Awards' },
+  'WBS-01.04':    { name: 'Construction' },
+  'WBS-01.04.01': { name: 'Earthwork' },
+  'WBS-01.04.02': { name: 'Drainage & Utilities' },
+  'WBS-01.04.03': { name: 'Paving' },
+  'WBS-01.04.04': { name: 'Structures' },
+  'WBS-01.05':    { name: 'Testing & Commissioning' },
+};
+
+const ACTIVITIES = [
+  { id:'A1000', name:'Notice to Proceed',                   wbs:'WBS-01',       dur:1,   pct:100, status:'TK_Complete', start:'2025-01-06', finish:'2025-01-06' },
+  { id:'A1010', name:'Preliminary Survey & Site Assessment', wbs:'WBS-01.01.01', dur:15,  pct:100, status:'TK_Complete', start:'2025-01-07', finish:'2025-01-27' },
+  { id:'A1020', name:'Geotechnical Investigation',           wbs:'WBS-01.01.01', dur:20,  pct:100, status:'TK_Complete', start:'2025-01-13', finish:'2025-02-07' },
+  { id:'A1030', name:'Preliminary Design – Roadway',         wbs:'WBS-01.01.01', dur:30,  pct:100, status:'TK_Complete', start:'2025-01-28', finish:'2025-03-14' },
+  { id:'A1040', name:'Preliminary Design – Structures',      wbs:'WBS-01.01.01', dur:35,  pct:100, status:'TK_Complete', start:'2025-02-10', finish:'2025-04-04' },
+  { id:'A1050', name:'30% Design Review',                    wbs:'WBS-01.01.01', dur:5,   pct:100, status:'TK_Complete', start:'2025-03-17', finish:'2025-03-21' },
+  { id:'A1060', name:'Environmental Assessment',             wbs:'WBS-01.02.01', dur:45,  pct:100, status:'TK_Complete', start:'2025-01-20', finish:'2025-03-21' },
+  { id:'A1070', name:'NEPA Documentation',                   wbs:'WBS-01.02.01', dur:30,  pct:100, status:'TK_Complete', start:'2025-03-24', finish:'2025-05-02' },
+  { id:'A1080', name:'Final Design – Roadway',               wbs:'WBS-01.01.02', dur:40,  pct:100, status:'TK_Complete', start:'2025-03-24', finish:'2025-05-16' },
+  { id:'A1090', name:'Final Design – Drainage',              wbs:'WBS-01.01.02', dur:35,  pct:100, status:'TK_Complete', start:'2025-03-31', finish:'2025-05-16' },
+  { id:'A1100', name:'Final Design – Structures',            wbs:'WBS-01.01.02', dur:45,  pct:100, status:'TK_Complete', start:'2025-04-07', finish:'2025-06-13' },
+  { id:'A1110', name:'90% Plan Set Review',                  wbs:'WBS-01.01.02', dur:10,  pct:100, status:'TK_Complete', start:'2025-05-19', finish:'2025-05-30' },
+  { id:'A1120', name:'Agency Permits – Stormwater',          wbs:'WBS-01.02.02', dur:60,  pct:100, status:'TK_Complete', start:'2025-04-14', finish:'2025-07-04' },
+  { id:'A1130', name:'Agency Permits – Corps 404',           wbs:'WBS-01.02.02', dur:90,  pct:100, status:'TK_Complete', start:'2025-04-21', finish:'2025-08-22' },
+  { id:'A1140', name:'Right-of-Way Acquisition',             wbs:'WBS-01.02.02', dur:120, pct:80,  status:'TK_Active',   start:'2025-03-03', finish:'2025-09-26' },
+  { id:'A1150', name:'IFC Drawing Issue',                    wbs:'WBS-01.01.02', dur:5,   pct:100, status:'TK_Complete', start:'2025-06-16', finish:'2025-06-20' },
+  { id:'A1160', name:'Material Procurement – Steel',         wbs:'WBS-01.03.01', dur:60,  pct:60,  status:'TK_Active',   start:'2025-06-23', finish:'2025-09-19' },
+  { id:'A1170', name:'Material Procurement – Pipe & Culvert',wbs:'WBS-01.03.01', dur:30,  pct:90,  status:'TK_Active',   start:'2025-06-23', finish:'2025-08-01' },
+  { id:'A1180', name:'Material Procurement – Signage',       wbs:'WBS-01.03.01', dur:25,  pct:0,   status:'TK_NotStart', start:'2025-09-01', finish:'2025-10-03' },
+  { id:'A1190', name:'Subcontractor Award – Earthwork',      wbs:'WBS-01.03.02', dur:10,  pct:100, status:'TK_Complete', start:'2025-06-16', finish:'2025-06-27' },
+  { id:'A1200', name:'Subcontractor Award – Paving',         wbs:'WBS-01.03.02', dur:10,  pct:50,  status:'TK_Active',   start:'2025-07-07', finish:'2025-07-18' },
+  { id:'A1210', name:'Site Mobilization',                    wbs:'WBS-01.04.01', dur:7,   pct:100, status:'TK_Complete', start:'2025-07-07', finish:'2025-07-14' },
+  { id:'A1220', name:'Clearing & Grubbing',                  wbs:'WBS-01.04.01', dur:15,  pct:100, status:'TK_Complete', start:'2025-07-14', finish:'2025-08-01' },
+  { id:'A1230', name:'Mass Earthwork – Cut',                 wbs:'WBS-01.04.01', dur:30,  pct:65,  status:'TK_Active',   start:'2025-08-04', finish:'2025-09-12' },
+  { id:'A1240', name:'Mass Earthwork – Fill & Compaction',   wbs:'WBS-01.04.01', dur:25,  pct:20,  status:'TK_Active',   start:'2025-08-25', finish:'2025-09-26' },
+  { id:'A1250', name:'Subgrade Preparation – Section A',     wbs:'WBS-01.04.01', dur:10,  pct:0,   status:'TK_NotStart', start:'2025-09-15', finish:'2025-09-26' },
+  { id:'A1260', name:'Subgrade Preparation – Section B',     wbs:'WBS-01.04.01', dur:12,  pct:0,   status:'TK_NotStart', start:'2025-09-22', finish:'2025-10-07' },
+  { id:'A1270', name:'Storm Drain Installation – Section A', wbs:'WBS-01.04.02', dur:20,  pct:0,   status:'TK_NotStart', start:'2025-09-22', finish:'2025-10-17' },
+  { id:'A1280', name:'Storm Drain Installation – Section B', wbs:'WBS-01.04.02', dur:20,  pct:0,   status:'TK_NotStart', start:'2025-10-06', finish:'2025-10-31' },
+  { id:'A1290', name:'Utility Relocation – Water Main',      wbs:'WBS-01.04.02', dur:35,  pct:0,   status:'TK_NotStart', start:'2025-09-01', finish:'2025-10-17' },
+  { id:'A1300', name:'Utility Relocation – Gas',             wbs:'WBS-01.04.02', dur:25,  pct:0,   status:'TK_NotStart', start:'2025-09-08', finish:'2025-10-10' },
+  { id:'A1310', name:'Bridge Abutment – East',               wbs:'WBS-01.04.04', dur:40,  pct:0,   status:'TK_NotStart', start:'2025-08-04', finish:'2025-09-26' },
+  { id:'A1320', name:'Bridge Abutment – West',               wbs:'WBS-01.04.04', dur:40,  pct:0,   status:'TK_NotStart', start:'2025-08-11', finish:'2025-10-03' },
+  { id:'A1330', name:'Bridge Girder Erection',               wbs:'WBS-01.04.04', dur:15,  pct:0,   status:'TK_NotStart', start:'2025-10-06', finish:'2025-10-24' },
+  { id:'A1340', name:'Bridge Deck Pour',                     wbs:'WBS-01.04.04', dur:10,  pct:0,   status:'TK_NotStart', start:'2025-10-27', finish:'2025-11-07' },
+  { id:'A1350', name:'Base Course – Section A',              wbs:'WBS-01.04.03', dur:8,   pct:0,   status:'TK_NotStart', start:'2025-09-29', finish:'2025-10-09' },
+  { id:'A1360', name:'Base Course – Section B',              wbs:'WBS-01.04.03', dur:8,   pct:0,   status:'TK_NotStart', start:'2025-10-13', finish:'2025-10-22' },
+  { id:'A1370', name:'Asphalt Binder Course – Section A',    wbs:'WBS-01.04.03', dur:6,   pct:0,   status:'TK_NotStart', start:'2025-10-13', finish:'2025-10-20' },
+  { id:'A1380', name:'Asphalt Binder Course – Section B',    wbs:'WBS-01.04.03', dur:6,   pct:0,   status:'TK_NotStart', start:'2025-10-27', finish:'2025-11-03' },
+  { id:'A1390', name:'Asphalt Surface Course',               wbs:'WBS-01.04.03', dur:8,   pct:0,   status:'TK_NotStart', start:'2025-11-10', finish:'2025-11-19' },
+  { id:'A1400', name:'Pavement Markings & Signage Install',  wbs:'WBS-01.04.03', dur:5,   pct:0,   status:'TK_NotStart', start:'2025-11-20', finish:'2025-11-26' },
+  { id:'A1410', name:'Traffic Signal Installation',          wbs:'WBS-01.04.03', dur:10,  pct:0,   status:'TK_NotStart', start:'2025-11-10', finish:'2025-11-21' },
+  { id:'A1420', name:'Final Inspection & Punch List',        wbs:'WBS-01.05',    dur:5,   pct:0,   status:'TK_NotStart', start:'2025-11-24', finish:'2025-12-01' },
+  { id:'A1430', name:'Substantial Completion',               wbs:'WBS-01.05',    dur:0,   pct:0,   status:'TK_NotStart', start:'2025-12-02', finish:'2025-12-02' },
+];
+
+// Relationships: { pred, succ, type: 'FS'|'SS'|'FF'|'SF', lag (days) }
+const RELATIONSHIPS = [
+  { pred:'A1000', succ:'A1010', type:'FS', lag:0 },
+  { pred:'A1000', succ:'A1060', type:'FS', lag:0 },
+  { pred:'A1010', succ:'A1020', type:'SS', lag:5 },
+  { pred:'A1010', succ:'A1030', type:'FS', lag:0 },
+  { pred:'A1020', succ:'A1040', type:'SS', lag:10 },
+  { pred:'A1030', succ:'A1050', type:'FS', lag:0 },
+  { pred:'A1040', succ:'A1050', type:'FS', lag:0 },
+  { pred:'A1050', succ:'A1080', type:'FS', lag:0 },
+  { pred:'A1050', succ:'A1090', type:'FS', lag:5 },
+  { pred:'A1050', succ:'A1100', type:'FS', lag:10 },
+  { pred:'A1060', succ:'A1070', type:'FS', lag:0 },
+  { pred:'A1070', succ:'A1120', type:'FS', lag:0 },
+  { pred:'A1070', succ:'A1130', type:'FS', lag:5 },
+  { pred:'A1070', succ:'A1140', type:'SS', lag:-10 },
+  { pred:'A1080', succ:'A1110', type:'FS', lag:0 },
+  { pred:'A1090', succ:'A1110', type:'FS', lag:0 },
+  { pred:'A1100', succ:'A1110', type:'FS', lag:0 },
+  { pred:'A1110', succ:'A1150', type:'FS', lag:0 },
+  { pred:'A1140', succ:'A1210', type:'SS', lag:0 },
+  { pred:'A1150', succ:'A1160', type:'FS', lag:0 },
+  { pred:'A1150', succ:'A1170', type:'FS', lag:0 },
+  { pred:'A1150', succ:'A1190', type:'FS', lag:0 },
+  { pred:'A1160', succ:'A1330', type:'SS', lag:0 },
+  { pred:'A1170', succ:'A1270', type:'SS', lag:0 },
+  { pred:'A1190', succ:'A1210', type:'FS', lag:0 },
+  { pred:'A1200', succ:'A1350', type:'FS', lag:0 },
+  { pred:'A1210', succ:'A1220', type:'FS', lag:0 },
+  { pred:'A1220', succ:'A1230', type:'FS', lag:0 },
+  { pred:'A1220', succ:'A1290', type:'SS', lag:5 },
+  { pred:'A1220', succ:'A1300', type:'SS', lag:10 },
+  { pred:'A1220', succ:'A1310', type:'SS', lag:0 },
+  { pred:'A1220', succ:'A1320', type:'SS', lag:5 },
+  { pred:'A1230', succ:'A1240', type:'SS', lag:15 },
+  { pred:'A1230', succ:'A1250', type:'FS', lag:0 },
+  { pred:'A1240', succ:'A1260', type:'SS', lag:10 },
+  { pred:'A1250', succ:'A1270', type:'FS', lag:0 },
+  { pred:'A1250', succ:'A1350', type:'FS', lag:0 },
+  { pred:'A1260', succ:'A1280', type:'FS', lag:0 },
+  { pred:'A1260', succ:'A1360', type:'FS', lag:0 },
+  { pred:'A1290', succ:'A1270', type:'FF', lag:0 },
+  { pred:'A1300', succ:'A1280', type:'FF', lag:0 },
+  { pred:'A1310', succ:'A1330', type:'FS', lag:0 },
+  { pred:'A1320', succ:'A1330', type:'FS', lag:0 },
+  { pred:'A1330', succ:'A1340', type:'FS', lag:10 },
+  { pred:'A1340', succ:'A1390', type:'SS', lag:0 },
+  { pred:'A1350', succ:'A1370', type:'FS', lag:0 },
+  { pred:'A1360', succ:'A1380', type:'FS', lag:0 },
+  { pred:'A1370', succ:'A1390', type:'FS', lag:0 },
+  { pred:'A1380', succ:'A1390', type:'FS', lag:0 },
+  { pred:'A1390', succ:'A1400', type:'FS', lag:0 },
+  { pred:'A1390', succ:'A1410', type:'SS', lag:0 },
+  { pred:'A1400', succ:'A1420', type:'FS', lag:0 },
+  { pred:'A1410', succ:'A1420', type:'FS', lag:0 },
+  { pred:'A1420', succ:'A1430', type:'FS', lag:0 },
+  { pred:'A1200', succ:'A1360', type:'FS', lag:0 },
+  { pred:'A1200', succ:'A1380', type:'FS', lag:0 },
+  { pred:'A1180', succ:'A1400', type:'FS', lag:0 },
+];
+
+// ══════════════════════════════════════════════════════════════════
+//  INDEX
+// ══════════════════════════════════════════════════════════════════
+
+const actMap = Object.fromEntries(ACTIVITIES.map(a => [a.id, a]));
+
+// build lookup: for each activity, its predecessor rels and successor rels
+const predRels = {}; // predRels[actId] = [{pred, succ, type, lag}]
+const succRels = {}; // succRels[actId] = [{pred, succ, type, lag}]
+ACTIVITIES.forEach(a => { predRels[a.id] = []; succRels[a.id] = []; });
+RELATIONSHIPS.forEach(r => {
+  if (succRels[r.pred]) succRels[r.pred].push(r);
+  if (predRels[r.succ]) predRels[r.succ].push(r);
+});
+
+// ══════════════════════════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════════════════════════
+let history = [];   // array of activity ids
+let currentId = null;
+
+// ══════════════════════════════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════════════════════════════
+
+function wbsPath(wbsId) {
+  const parts = wbsId.split('.');
+  const names = [];
+  let key = '';
+  parts.forEach((p, i) => {
+    key = i === 0 ? p : key + '.' + p;
+    if (WBS[key]) names.push(WBS[key].name);
+  });
+  return names;
+}
+
+function statusLabel(s) {
+  return { TK_NotStart: 'Not Started', TK_Active: 'In Progress', TK_Complete: 'Complete' }[s] || s;
+}
+
+function lagLabel(lag) {
+  if (!lag) return '';
+  return lag > 0 ? `+${lag}d lag` : `${lag}d lead`;
+}
+
+function lagClass(lag) {
+  if (!lag) return 'lag-zero';
+  return lag > 0 ? 'lag-pos' : 'lag-neg';
+}
+
+function durLabel(d) {
+  if (d === 0) return 'Milestone';
+  return `${d}d`;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  RENDER
+// ══════════════════════════════════════════════════════════════════
+
+function buildActivityCard(act, relType, lag, side) {
+  const lc = lagClass(lag);
+  const lagHtml = lc !== 'lag-zero'
+    ? `<span class="lag-pill ${lc}">${lagLabel(lag)}</span>`
+    : '';
+
+  return `
+    <div class="activity-card" data-id="${act.id}">
+      <div class="card-header">
+        <span class="card-id">${act.id}</span>
+        <span class="card-name">${act.name}</span>
+      </div>
+      <div class="card-meta">
+        <span class="meta-pill">⏱ ${durLabel(act.dur)}</span>
+        <span class="meta-pill">📅 ${act.finish}</span>
+        <span class="meta-pill status-badge ${act.status}">${statusLabel(act.status)}</span>
+        <span class="meta-pill">📋 ${act.wbs}</span>
+      </div>
+      <div class="rel-row">
+        <span class="rel-type rel-${relType.toLowerCase()}">${relType}</span>
+        ${lagHtml}
+        <span class="click-hint">Focus → </span>
+      </div>
+    </div>`;
+}
+
+function renderFocusCard(act) {
+  const paths = wbsPath(act.wbs);
+  const pathHtml = paths.map((p, i) => {
+    if (i === paths.length - 1) return `<strong>${p}</strong>`;
+    return `${p}`;
+  }).join(' › ');
+
+  return `
+    <div class="focus-card">
+      <div class="focus-id">${act.id}</div>
+      <div class="focus-name">${act.name}</div>
+      <div class="focus-grid">
+        <div class="focus-field">
+          <div class="field-label">Status</div>
+          <div class="field-value">
+            <span class="status-badge ${act.status}">${statusLabel(act.status)}</span>
+          </div>
+        </div>
+        <div class="focus-field">
+          <div class="field-label">Duration</div>
+          <div class="field-value">${durLabel(act.dur)}</div>
+        </div>
+        <div class="focus-field">
+          <div class="field-label">Start</div>
+          <div class="field-value">${act.start}</div>
+        </div>
+        <div class="focus-field">
+          <div class="field-label">Finish</div>
+          <div class="field-value">${act.finish}</div>
+        </div>
+        <div class="focus-field">
+          <div class="field-label">% Complete</div>
+          <div class="field-value">${act.pct}%</div>
+        </div>
+        <div class="focus-field">
+          <div class="field-label">WBS Code</div>
+          <div class="field-value" style="font-size:11px;font-family:monospace">${act.wbs}</div>
+        </div>
+      </div>
+      <div class="wbs-path">📁 ${pathHtml}</div>
+    </div>
+
+    <div class="legend">
+      <div class="legend-title">Relationship Types</div>
+      <div class="legend-items">
+        <div class="legend-item"><span class="rel-type rel-fs" style="font-size:10px;padding:1px 5px">FS</span> Finish-to-Start</div>
+        <div class="legend-item"><span class="rel-type rel-ss" style="font-size:10px;padding:1px 5px">SS</span> Start-to-Start</div>
+        <div class="legend-item"><span class="rel-type rel-ff" style="font-size:10px;padding:1px 5px">FF</span> Finish-to-Finish</div>
+        <div class="legend-item"><span class="rel-type rel-sf" style="font-size:10px;padding:1px 5px">SF</span> Start-to-Finish</div>
+      </div>
+    </div>`;
+}
+
+function renderBreadcrumb() {
+  const bc = document.getElementById('breadcrumb');
+  if (history.length === 0) {
+    bc.innerHTML = '<span style="font-size:12px;color:var(--text-dim)">Select an activity to begin</span>';
+    return;
+  }
+  bc.innerHTML = history.map((id, i) => {
+    const act = actMap[id];
+    const isCurrent = i === history.length - 1;
+    return `
+      ${i > 0 ? '<span class="crumb-sep">›</span>' : ''}
+      <span class="crumb ${isCurrent ? 'current' : ''}" data-idx="${i}">${id}: ${act.name.length > 30 ? act.name.slice(0,30)+'…' : act.name}</span>`;
+  }).join('');
+
+  bc.querySelectorAll('.crumb:not(.current)').forEach(el => {
+    el.addEventListener('click', () => {
+      const idx = parseInt(el.dataset.idx);
+      history = history.slice(0, idx + 1);
+      focusActivity(history[history.length - 1], false);
+    });
+  });
+}
+
+function focusActivity(id, pushHistory = true) {
+  const act = actMap[id];
+  if (!act) return;
+
+  currentId = id;
+  if (pushHistory) {
+    // avoid duplicating current tip
+    if (history[history.length - 1] !== id) history.push(id);
+  }
+
+  // Center
+  document.getElementById('center').innerHTML = renderFocusCard(act);
+
+  // Predecessors (activities that come BEFORE this one)
+  const pRels = predRels[id] || [];
+  const predCount = document.getElementById('pred-count');
+  predCount.textContent = pRels.length;
+  const predList = document.getElementById('pred-list');
+  if (pRels.length === 0) {
+    predList.innerHTML = '<div class="no-rels">No predecessors — this may be a start activity</div>';
+  } else {
+    predList.innerHTML = pRels.map(r => {
+      const a = actMap[r.pred];
+      return a ? buildActivityCard(a, r.type, r.lag, 'pred') : '';
+    }).join('');
+  }
+
+  // Successors (activities that come AFTER this one)
+  const sRels = succRels[id] || [];
+  const succCount = document.getElementById('succ-count');
+  succCount.textContent = sRels.length;
+  const succList = document.getElementById('succ-list');
+  if (sRels.length === 0) {
+    succList.innerHTML = '<div class="no-rels">No successors — this may be a finish milestone</div>';
+  } else {
+    succList.innerHTML = sRels.map(r => {
+      const a = actMap[r.succ];
+      return a ? buildActivityCard(a, r.type, r.lag, 'succ') : '';
+    }).join('');
+  }
+
+  // Wire up click handlers on activity cards
+  document.querySelectorAll('.activity-card').forEach(card => {
+    card.addEventListener('click', () => {
+      focusActivity(card.dataset.id, true);
+    });
+  });
+
+  renderBreadcrumb();
+  // Scroll panels to top
+  document.getElementById('pred-panel').scrollTop = 0;
+  document.getElementById('succ-panel').scrollTop = 0;
+  document.getElementById('center').scrollTop = 0;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  SEARCH
+// ══════════════════════════════════════════════════════════════════
+
+const searchEl = document.getElementById('search');
+const dropdownEl = document.getElementById('dropdown');
+
+let focusedIdx = -1;
+let filteredActs = [];
+
+function renderDropdown(acts) {
+  filteredActs = acts;
+  focusedIdx = -1;
+  if (acts.length === 0) { dropdownEl.style.display = 'none'; return; }
+  dropdownEl.innerHTML = acts.slice(0, 20).map((a, i) => {
+    const paths = wbsPath(a.wbs);
+    return `<div class="dd-item" data-id="${a.id}" data-idx="${i}">
+      <span class="dd-id">${a.id}</span>
+      <span class="dd-name">${a.name}</span>
+      <span class="dd-wbs">${paths.join(' › ')}</span>
+    </div>`;
+  }).join('');
+  dropdownEl.style.display = 'block';
+
+  dropdownEl.querySelectorAll('.dd-item').forEach(item => {
+    item.addEventListener('mousedown', e => {
+      e.preventDefault();
+      selectActivity(item.dataset.id);
+    });
+  });
+}
+
+function selectActivity(id) {
+  history = [];
+  focusActivity(id, true);
+  searchEl.value = '';
+  dropdownEl.style.display = 'none';
+  searchEl.blur();
+}
+
+searchEl.addEventListener('input', () => {
+  const q = searchEl.value.trim().toLowerCase();
+  if (!q) { dropdownEl.style.display = 'none'; return; }
+  const results = ACTIVITIES.filter(a =>
+    a.id.toLowerCase().includes(q) || a.name.toLowerCase().includes(q)
+  );
+  renderDropdown(results);
+});
+
+searchEl.addEventListener('keydown', e => {
+  const items = dropdownEl.querySelectorAll('.dd-item');
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    focusedIdx = Math.min(focusedIdx + 1, items.length - 1);
+    items.forEach((el, i) => el.classList.toggle('focused', i === focusedIdx));
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    focusedIdx = Math.max(focusedIdx - 1, 0);
+    items.forEach((el, i) => el.classList.toggle('focused', i === focusedIdx));
+  } else if (e.key === 'Enter' && focusedIdx >= 0) {
+    const id = filteredActs[focusedIdx]?.id;
+    if (id) selectActivity(id);
+  } else if (e.key === 'Escape') {
+    dropdownEl.style.display = 'none';
+  }
+});
+
+searchEl.addEventListener('focus', () => {
+  if (searchEl.value.trim()) {
+    const q = searchEl.value.trim().toLowerCase();
+    const results = ACTIVITIES.filter(a =>
+      a.id.toLowerCase().includes(q) || a.name.toLowerCase().includes(q)
+    );
+    renderDropdown(results);
+  }
+});
+
+document.addEventListener('click', e => {
+  if (!searchEl.contains(e.target) && !dropdownEl.contains(e.target)) {
+    dropdownEl.style.display = 'none';
+  }
+});
+
+// ══════════════════════════════════════════════════════════════════
+//  INIT — auto-focus a useful starting activity
+// ══════════════════════════════════════════════════════════════════
+focusActivity('A1230', true);   // start on an in-progress earthwork activity
+</script>
+</body>
+</html>
