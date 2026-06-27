@@ -1,0 +1,32 @@
+rsrc_id,rsrc_short_name,rsrc_name,rsrc_type,unit_id,cost_per_qty,max_qty_per_hr,clndr_id
+R010,SURVEY,Survey Crew,RT_Labor,HR,185.00,8,CAL01
+R020,GEOTECH,Geotechnical Engineer,RT_Labor,HR,210.00,8,CAL01
+R030,CIVIL-RD,Civil Engineer – Roadway,RT_Labor,HR,195.00,8,CAL01
+R031,CIVIL-DR,Civil Engineer – Drainage,RT_Labor,HR,195.00,8,CAL01
+R040,STRUCT,Structural Engineer,RT_Labor,HR,225.00,8,CAL01
+R050,PM,Project Manager,RT_Labor,HR,250.00,8,CAL01
+R060,ENV,Environmental Specialist,RT_Labor,HR,180.00,8,CAL01
+R070,ROW,Right-of-Way Agent,RT_Labor,HR,165.00,8,CAL01
+R080,PROCURE,Procurement Manager,RT_Labor,HR,175.00,8,CAL01
+R090,CONTR-MGR,Contracts Manager,RT_Labor,HR,190.00,8,CAL01
+R100,MOB-CREW,Mobilization Crew,RT_Labor,HR,145.00,8,CAL01
+R110,EARTH-CREW,Earthwork Crew,RT_Labor,HR,125.00,8,CAL01
+R120,DRAIN-CREW,Drainage Crew,RT_Labor,HR,130.00,8,CAL01
+R130,UTIL-CREW,Utility Crew,RT_Labor,HR,140.00,8,CAL01
+R140,CONC-CREW,Concrete Crew,RT_Labor,HR,135.00,8,CAL01
+R150,STEEL-CREW,Steel Erection Crew,RT_Labor,HR,155.00,8,CAL01
+R160,DECK-CREW,Bridge Deck Crew,RT_Labor,HR,140.00,8,CAL01
+R170,PAVE-CREW,Paving Crew,RT_Labor,HR,130.00,8,CAL01
+R180,ELEC-CREW,Electrical Crew,RT_Labor,HR,148.00,8,CAL01
+R200,EXCAVATOR,Excavator CAT 390,RT_Equip,HR,185.00,8,CAL01
+R201,DOZER,Bulldozer CAT D8,RT_Equip,HR,160.00,8,CAL01
+R202,PAVER,Asphalt Paver,RT_Equip,HR,220.00,8,CAL01
+R203,CRANE-LG,Large Crawler Crane,RT_Equip,HR,450.00,8,CAL01
+R204,CRANE-SM,Mobile Crane,RT_Equip,HR,280.00,8,CAL01
+R300,CONCRETE,Structural Concrete,RT_Mat,CY,185.00,,
+R301,REBAR,Reinforcing Steel,RT_Mat,TON,1250.00,,
+R302,ASPHALT,Asphalt Mix,RT_Mat,TON,95.00,,
+R303,AGGBASE,Aggregate Base,RT_Mat,TON,28.00,,
+R304,STEEL-GIRD,Steel Bridge Girders,RT_Mat,LF,3200.00,,
+R305,HDPE-PIPE,HDPE Drainage Pipe,RT_Mat,LF,45.00,,
+R306,SIGNAL,Traffic Signal Assembly,RT_Mat,EA,28500.00,,

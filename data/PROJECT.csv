@@ -1,0 +1,2 @@
+proj_id,proj_short_name,proj_name,plan_start_date,scd_end_date,last_recalc_date,create_date,status_code,sum_base_proj_id,clndr_id,def_complete_pct_type,orig_cost,act_cost,remain_cost
+P001,HWY45,Highway 45 Expansion Project,2025-01-06,2025-12-02,2026-06-20,2024-11-01,WS_Active,,CAL01,CP_Phys,42500000,18200000,24300000
